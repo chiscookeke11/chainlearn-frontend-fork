@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 type ButtonVariant =
@@ -8,6 +9,8 @@ type ButtonSize = "sm" | "md" | "lg" | "icon";
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Shows an inline spinner and prevents interaction while an action is pending. */
+  loading?: boolean;
 }
 
 const variants: Record<ButtonVariant, string> = {
@@ -47,14 +50,36 @@ function buttonVariants({
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = "default", size = "md", ...props }, ref) => {
+  (
+    {
+      className,
+      variant = "default",
+      size = "md",
+      loading = false,
+      disabled,
+      children,
+      ...props
+    },
+    ref
+  ) => {
     return (
       <button
         ref={ref}
         type="button"
         className={buttonVariants({ variant, size, className })}
         {...props}
-      />
+        disabled={loading || disabled}
+        aria-busy={loading || props["aria-busy"]}
+      >
+        {loading && (
+          <Loader2
+            aria-hidden="true"
+            data-testid="button-loading-spinner"
+            className="mr-2 h-4 w-4 animate-spin"
+          />
+        )}
+        {children}
+      </button>
     );
   }
 );
