@@ -12,8 +12,10 @@ import type { RewardHistoryParams } from "@/lib/api/rewards";
 import { isAbortError } from "@/lib/api/client";
 import type { RewardClaim, TokenBalance } from "@/types/stellar";
 import type { PaginatedResponse } from "@/types/api";
+import { getLruCacheValue, setLruCacheValue } from "@/lib/utils/lru-cache";
 
 const CACHE_TTL_MS = 60_000;
+const MAX_CACHE_ENTRIES = 50;
 
 interface RewardsCache {
   balances: TokenBalance[];
@@ -35,7 +37,7 @@ function loadRewards(
   signal?: AbortSignal,
   historyParams?: RewardHistoryParams
 ): Promise<RewardsCache> {
-  const cached = rewardsCache.get(jwt);
+  const cached = getLruCacheValue(rewardsCache, jwt);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS && !historyParams)
     return Promise.resolve(cached);
 
@@ -51,7 +53,7 @@ function loadRewards(
     .then(([balances, history, claimables]) => {
       const snapshot = { balances, history, claimables, fetchedAt: Date.now() };
       if (!historyParams && inFlight.get(cacheKey) === request) {
-        rewardsCache.set(jwt, snapshot);
+        setLruCacheValue(rewardsCache, jwt, snapshot, MAX_CACHE_ENTRIES);
       }
       return snapshot;
     })
