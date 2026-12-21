@@ -19,8 +19,10 @@ import type {
   Module,
   RecommendedCourse,
 } from "@/types/course";
+import { getLruCacheValue, setLruCacheValue } from "@/lib/utils/lru-cache";
 
 const CACHE_TTL_MS = 60_000;
+const MAX_CACHE_ENTRIES = 50;
 
 type CoursesCacheEntry = {
   data: Course[];
@@ -49,7 +51,7 @@ function coursesCacheKey(params?: {
 }
 
 function getCachedCourses(key: string): Course[] | null {
-  const cached = coursesCache.get(key);
+  const cached = getLruCacheValue(coursesCache, key);
   if (!cached) return null;
   if (Date.now() - cached.fetchedAt > CACHE_TTL_MS) {
     coursesCache.delete(key);
@@ -59,7 +61,7 @@ function getCachedCourses(key: string): Course[] | null {
 }
 
 function getCachedEnrollments(jwt: string): CourseEnrollment[] | null {
-  const cached = enrollmentsCache.get(jwt);
+  const cached = getLruCacheValue(enrollmentsCache, jwt);
   if (!cached) return null;
   if (Date.now() - cached.fetchedAt > CACHE_TTL_MS) {
     enrollmentsCache.delete(jwt);
@@ -84,7 +86,12 @@ async function loadCourses(
 
   const request = getCourses(params, signal)
     .then((result) => {
-      coursesCache.set(key, { data: result.data, fetchedAt: Date.now() });
+      setLruCacheValue(
+        coursesCache,
+        key,
+        { data: result.data, fetchedAt: Date.now() },
+        MAX_CACHE_ENTRIES
+      );
       return result.data;
     })
     .finally(() => {
@@ -107,7 +114,12 @@ async function loadEnrollments(
 
   const request = getEnrollments(jwt, signal)
     .then((data) => {
-      enrollmentsCache.set(jwt, { data, fetchedAt: Date.now() });
+      setLruCacheValue(
+        enrollmentsCache,
+        jwt,
+        { data, fetchedAt: Date.now() },
+        MAX_CACHE_ENTRIES
+      );
       return data;
     })
     .finally(() => {
